@@ -1,0 +1,54 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String
+  attempts  Attempt[]
+  createdAt DateTime  @default(now())
+}
+
+model Test {
+  id          String     @id @default(cuid())
+  title       String
+  subject     String
+  level       String
+  duration    String
+  description String
+  questions   Question[]
+  attempts    Attempt[]
+}
+
+model Question {
+  id          String @id @default(cuid())
+  prompt      String
+  options     String
+  answer      String
+  explanation String
+  testId      String
+  test        Test   @relation(fields: [testId], references: [id])
+}
+
+model Attempt {
+  id        String   @id @default(cuid())
+  score     Int?
+  answers   String
+  studentId String
+  testId    String
+  student   Student @relation(fields: [studentId], references: [id])
+  test      Test    @relation(fields: [testId], references: [id])
+  createdAt DateTime @default(now())
+}

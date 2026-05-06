@@ -5,9 +5,12 @@ import {
   BarChart3,
   BookOpenCheck,
   CheckCircle2,
+  ChevronRight,
   Clock3,
+  Eye,
   GraduationCap,
   Laptop,
+  ListChecks,
   LockKeyhole,
   LogOut,
   Play,
@@ -228,10 +231,15 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [activeTestId, setActiveTestId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [readQuestions, setReadQuestions] = useState<Record<number, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
 
   const activeTest = tests.find((test) => test.id === activeTestId) ?? null;
+  const activeQuestion = activeTest?.questions[currentQuestionIndex] ?? null;
   const completedAnswers = Object.keys(answers).length;
+  const readCount = Object.keys(readQuestions).length;
+  const isLastQuestion = activeTest ? currentQuestionIndex === activeTest.questions.length - 1 : false;
   const score = useMemo(() => {
     if (!activeTest) return 0;
     const correct = activeTest.questions.filter((question, index) => answers[index] === question.answer).length;
@@ -248,12 +256,33 @@ export default function Home() {
   function startTest(testId: string) {
     setActiveTestId(testId);
     setAnswers({});
+    setCurrentQuestionIndex(0);
+    setReadQuestions({});
     setSubmitted(false);
   }
 
   function closeTest() {
     setActiveTestId(null);
     setAnswers({});
+    setCurrentQuestionIndex(0);
+    setReadQuestions({});
+    setSubmitted(false);
+  }
+
+  function markCurrentQuestionAsRead() {
+    setReadQuestions((current) => ({ ...current, [currentQuestionIndex]: true }));
+  }
+
+  function goToNextQuestion() {
+    if (!activeTest) return;
+    markCurrentQuestionAsRead();
+    setCurrentQuestionIndex((current) => Math.min(current + 1, activeTest.questions.length - 1));
+  }
+
+  function resetAttempt() {
+    setAnswers({});
+    setCurrentQuestionIndex(0);
+    setReadQuestions({});
     setSubmitted(false);
   }
 
@@ -406,7 +435,7 @@ export default function Home() {
           </>
         )}
 
-        {activeTest && (
+        {activeTest && activeQuestion && (
           <section className="grid gap-6 lg:grid-cols-[1fr_20rem]">
             <div className="rounded-lg border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
               <button onClick={closeTest} className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-ink/60 transition hover:text-lagoon">
@@ -423,52 +452,99 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="space-y-5">
-                {activeTest.questions.map((question, questionIndex) => {
-                  const selectedAnswer = answers[questionIndex];
-                  const isCorrect = selectedAnswer === question.answer;
-                  return (
-                    <article key={question.prompt} className="rounded-lg border border-ink/10 bg-mist/35 p-4">
-                      <div className="mb-4 flex gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-sm font-bold shadow-sm">
-                          {questionIndex + 1}
-                        </span>
-                        <h3 className="pt-1 font-bold leading-6">{question.prompt}</h3>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {question.options.map((option) => {
-                          const isSelected = selectedAnswer === option;
-                          const showCorrect = submitted && option === question.answer;
-                          const showWrong = submitted && isSelected && !isCorrect;
-                          return (
-                            <button
-                              key={option}
-                              onClick={() => !submitted && setAnswers((current) => ({ ...current, [questionIndex]: option }))}
-                              className={[
-                                "min-h-14 rounded-lg border px-4 py-3 text-left text-sm font-semibold transition",
-                                isSelected ? "border-lagoon bg-white shadow-sm" : "border-ink/10 bg-white/60 hover:border-lagoon",
-                                showCorrect ? "border-lagoon bg-lagoon/10 text-lagoon" : "",
-                                showWrong ? "border-coral bg-coral/10 text-coral" : "",
-                                submitted ? "cursor-default" : "cursor-pointer",
-                              ].join(" ")}
-                            >
-                              {option}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {submitted && (
-                        <div className="mt-4 flex items-start gap-2 rounded-lg bg-white p-3 text-sm leading-6">
-                          {isCorrect ? <CheckCircle2 className="mt-0.5 text-lagoon" size={18} /> : <XCircle className="mt-0.5 text-coral" size={18} />}
-                          <p>
-                            <span className="font-bold">{isCorrect ? "Correct." : `Correct answer: ${question.answer}.`}</span>{" "}
-                            {question.explanation}
-                          </p>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+              <article className="rounded-lg border border-ink/10 bg-mist/35 p-4 sm:p-5">
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-sm font-bold shadow-sm">
+                      {currentQuestionIndex + 1}
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-ink/50">
+                        Question {currentQuestionIndex + 1} of {activeTest.questions.length}
+                      </p>
+                      <h3 className="mt-2 text-xl font-bold leading-7">{activeQuestion.prompt}</h3>
+                    </div>
+                  </div>
+                  {readQuestions[currentQuestionIndex] && (
+                    <span className="inline-flex items-center gap-2 rounded-full bg-lagoon/10 px-3 py-1 text-xs font-bold text-lagoon">
+                      <Eye size={14} />
+                      Read
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {activeQuestion.options.map((option) => {
+                    const selectedAnswer = answers[currentQuestionIndex];
+                    const isSelected = selectedAnswer === option;
+                    const isCorrect = selectedAnswer === activeQuestion.answer;
+                    const showCorrect = submitted && option === activeQuestion.answer;
+                    const showWrong = submitted && isSelected && !isCorrect;
+                    return (
+                      <button
+                        key={option}
+                        onClick={() => !submitted && setAnswers((current) => ({ ...current, [currentQuestionIndex]: option }))}
+                        className={[
+                          "min-h-14 rounded-lg border px-4 py-3 text-left text-sm font-semibold transition",
+                          isSelected ? "border-lagoon bg-white shadow-sm" : "border-ink/10 bg-white/60 hover:border-lagoon",
+                          showCorrect ? "border-lagoon bg-lagoon/10 text-lagoon" : "",
+                          showWrong ? "border-coral bg-coral/10 text-coral" : "",
+                          submitted ? "cursor-default" : "cursor-pointer",
+                        ].join(" ")}
+                      >
+                        {option}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {submitted && (
+                  <div className="mt-4 flex items-start gap-2 rounded-lg bg-white p-3 text-sm leading-6">
+                    {answers[currentQuestionIndex] === activeQuestion.answer ? (
+                      <CheckCircle2 className="mt-0.5 text-lagoon" size={18} />
+                    ) : (
+                      <XCircle className="mt-0.5 text-coral" size={18} />
+                    )}
+                    <p>
+                      <span className="font-bold">
+                        {answers[currentQuestionIndex] === activeQuestion.answer ? "Correct." : `Correct answer: ${activeQuestion.answer}.`}
+                      </span>{" "}
+                      {activeQuestion.explanation}
+                    </p>
+                  </div>
+                )}
+              </article>
+
+              <div className="mt-5 flex flex-col gap-3 border-t border-ink/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  onClick={markCurrentQuestionAsRead}
+                  disabled={submitted || readQuestions[currentQuestionIndex]}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink/15 px-4 py-3 font-bold transition hover:border-lagoon hover:text-lagoon disabled:cursor-not-allowed disabled:border-ink/10 disabled:text-ink/35"
+                >
+                  <Eye size={18} />
+                  Mark as read
+                </button>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <button
+                    onClick={goToNextQuestion}
+                    disabled={isLastQuestion}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-ink/15 px-4 py-3 font-bold transition hover:border-lagoon hover:text-lagoon disabled:cursor-not-allowed disabled:border-ink/10 disabled:text-ink/35"
+                  >
+                    Next
+                    <ChevronRight size={18} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      markCurrentQuestionAsRead();
+                      setSubmitted(true);
+                    }}
+                    disabled={submitted || completedAnswers !== activeTest.questions.length}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-lagoon px-5 py-3 font-bold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:bg-ink/25"
+                  >
+                    <CheckCircle2 size={18} />
+                    Submit
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -485,8 +561,48 @@ export default function Home() {
                   style={{ width: `${(completedAnswers / activeTest.questions.length) * 100}%` }}
                 />
               </div>
+              <div className="mb-5 grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-lg bg-mist/60 p-3">
+                  <p className="font-bold">{completedAnswers}</p>
+                  <p className="text-ink/55">Answered</p>
+                </div>
+                <div className="rounded-lg bg-mist/60 p-3">
+                  <p className="font-bold">{readCount}</p>
+                  <p className="text-ink/55">Read</p>
+                </div>
+              </div>
+              <div className="mb-5">
+                <p className="mb-3 flex items-center gap-2 text-sm font-bold text-ink/70">
+                  <ListChecks size={16} />
+                  Questions
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {activeTest.questions.map((question, index) => {
+                    const isActive = index === currentQuestionIndex;
+                    const isAnswered = Boolean(answers[index]);
+                    const isRead = Boolean(readQuestions[index]);
+                    return (
+                      <button
+                        key={question.prompt}
+                        onClick={() => setCurrentQuestionIndex(index)}
+                        className={[
+                          "grid h-10 place-items-center rounded-lg border text-sm font-bold transition",
+                          isActive ? "border-ink bg-ink text-white" : "border-ink/10 bg-white hover:border-lagoon",
+                          isAnswered && !isActive ? "bg-lagoon/10 text-lagoon" : "",
+                          isRead && !isAnswered && !isActive ? "bg-maize/20 text-ink" : "",
+                        ].join(" ")}
+                      >
+                        {index + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <button
-                onClick={() => setSubmitted(true)}
+                onClick={() => {
+                  markCurrentQuestionAsRead();
+                  setSubmitted(true);
+                }}
                 disabled={completedAnswers !== activeTest.questions.length || submitted}
                 className="mb-3 flex w-full items-center justify-center gap-2 rounded-lg bg-lagoon px-4 py-3 font-bold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:bg-ink/25"
               >
@@ -494,10 +610,7 @@ export default function Home() {
                 Submit test
               </button>
               <button
-                onClick={() => {
-                  setAnswers({});
-                  setSubmitted(false);
-                }}
+                onClick={resetAttempt}
                 className="flex w-full items-center justify-center gap-2 rounded-lg border border-ink/15 px-4 py-3 font-bold transition hover:border-coral hover:text-coral"
               >
                 <RotateCcw size={18} />
